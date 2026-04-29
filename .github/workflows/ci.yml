@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'corretto' # 'corretto'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Build
+        run: gradle build --no-daemon
+
+  frontend:
+      name: Frontend
+      runs-on: ubuntu-latest
+
+      defaults:
+        run:
+          working-directory: ./frontend
+
+      steps:
+        - name: Check out repository
+          uses: actions/checkout@v4
+
+        - name: Build Docker image
+          run: docker compose build frontend
+
+        - name: Run Docker image
+          run: docker compose up -d frontend
+
+        - name: Install dependencies
+          run: docker compose exec frontend npm install
+          continue-on-error: true
+
+        - name: Format check
+          run: docker compose exec frontend npm run format:check
+
+        - name: Lint
+          run: docker compose exec frontend npm run lint
+
+        - name: Test
+          run: docker compose exec frontend npm run test
